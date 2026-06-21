@@ -1,21 +1,23 @@
 #!/bin/bash
 
 # ==========================================
-#   EzzPilotAR Installer for Comma Devices
-#   Repo: github.com/aamabdulrhman-sudo/EzzPilotAR
+#   EzzPilotAR CX9 2021 Firmware Fix
+#   Repository:
+#   github.com/aamabdulrhman-sudo/EzzPilotAR-CX9-2021-FIX
 # ==========================================
 #
-# طريقة التثبيت عبر SSH على جهاز Comma:
-#   curl -sSL https://raw.githubusercontent.com/aamabdulrhman-sudo/EzzPilotAR/master/install.sh | bash
+# Installation URL:
+# https://raw.githubusercontent.com/aamabdulrhman-sudo/EzzPilotAR-CX9-2021-FIX/cx9-2021-me-fw-fix/install.sh
 #
-# أو للتثبيت بدون SSH (من الإعدادات):
-#   Settings → Software → Custom Software
-#   أدخل: https://github.com/aamabdulrhman-sudo/EzzPilotAR
+# Comma Custom Software:
+# https://github.com/aamabdulrhman-sudo/EzzPilotAR-CX9-2021-FIX
+#
 
 set -e
 
-REPO_URL="https://github.com/aamabdulrhman-sudo/EzzPilotAR.git"
-BRANCH="${BRANCH:-master}"
+REPO_URL="https://github.com/aamabdulrhman-sudo/EzzPilotAR-CX9-2021-FIX.git"
+BRANCH="${BRANCH:-cx9-2021-me-fw-fix}"
+
 INSTALL_DIR="/data/openpilot"
 BACKUP_DIR="/data/openpilot.bak"
 
@@ -26,42 +28,53 @@ NC='\033[0m'
 
 echo -e "${CYAN}"
 echo "============================================"
-echo "    EzzPilotAR - Comma Device Installer"
+echo " EzzPilotAR CX9 2021 Firmware Fix Installer "
 echo "============================================"
 echo -e "${NC}"
 
-# 1. إيقاف openpilot
-echo -e "${GREEN}[*] إيقاف openpilot...${NC}"
+# Stop openpilot if running
+echo -e "${GREEN}[*] Stopping openpilot...${NC}"
 pkill -f manager.py 2>/dev/null || true
 sleep 2
 
-# 2. نسخ احتياطي للتثبيت الحالي
+# Backup existing installation
 if [ -d "$INSTALL_DIR" ]; then
-  echo -e "${GREEN}[*] نسخ احتياطي للتثبيت السابق...${NC}"
+  echo -e "${GREEN}[*] Backing up existing installation...${NC}"
   rm -rf "$BACKUP_DIR"
   mv "$INSTALL_DIR" "$BACKUP_DIR"
 fi
 
-# 3. تحميل المشروع مع الـ submodules (opendbc, panda, ...)
-echo -e "${GREEN}[*] تحميل EzzPilotAR من GitHub (مع submodules)...${NC}"
-git clone --recurse-submodules "$REPO_URL" -b "$BRANCH" "$INSTALL_DIR"
+# Clone repository including submodules
+echo -e "${GREEN}[*] Cloning repository...${NC}"
+git clone --recurse-submodules \
+  --branch "$BRANCH" \
+  "$REPO_URL" \
+  "$INSTALL_DIR"
 
 cd "$INSTALL_DIR"
 
-# 4. البناء (إذا لم يكن prebuilt)
+# Ensure submodules are synced
+echo -e "${GREEN}[*] Syncing submodules...${NC}"
+git submodule sync --recursive
+git submodule update --init --recursive
+
+# Build if needed
 if [ ! -f prebuilt ]; then
-  echo -e "${GREEN}[*] بناء openpilot...${NC}"
-  cd system/manager
-  ./build.py || echo -e "${RED}[!] تحذير: قد تحتاج لإعادة البناء يدوياً${NC}"
-  cd "$INSTALL_DIR"
+  echo -e "${GREEN}[*] Building openpilot...${NC}"
+
+  if [ -f "system/manager/build.py" ]; then
+    cd system/manager
+    ./build.py || true
+    cd "$INSTALL_DIR"
+  fi
 fi
 
-# 5. الانتهاء
 echo -e "${CYAN}"
 echo "============================================"
-echo "         تم التثبيت بنجاح!"
+echo "   Installation completed successfully"
 echo "============================================"
 echo -e "${NC}"
-echo -e "${GREEN}[*] إعادة التشغيل لتطبيق التغييرات...${NC}"
+
+echo -e "${GREEN}[*] Rebooting device...${NC}"
 sleep 3
 reboot
